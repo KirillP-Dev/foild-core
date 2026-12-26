@@ -19,6 +19,9 @@ WHOLE = (0, 0, W, H)
 M15_FRAME = [(FRAME, (26, 27, 646, 800), 10), (FRAME, (26, 700, 646, 866), 44)]
 M15_ART = [(ART, (26, 27, 646, 800), 10), (ART, (26, 700, 646, 866), 44)]
 OLD_FRAME = (FRAME, (30, 30, 643, 905), 0)
+FUTURE = [
+    (FRAME, (31, 31, 641, 904), 22), (FRAME, (31, 800, 100, 904), 0),
+    (PANEL, [(80, 104), (86, 90), (100, 70), (118, 56), (150, 48), (606, 48), (615, 57), (615, 104)], 0)]
 TITLE = (PANEL, (45, 47, 628, 97), 14)
 # Full-art lands have a round mana symbol in the middle or at the left end of the bar at the bottom.
 LAND_CENTER = [TITLE, (PANEL, (45, 770, 628, 820), 14), (PANEL, (272, 731, 400, 859), 64)]
@@ -30,14 +33,18 @@ def type_bar(top, text=True):
     return [(PANEL, (45, top, 628, top + 54), 14)] + ([(PANEL, (52, top + 62, 620, 862), 0)] if text else [])
 
 
+def arc(left, right, corner, middle):
+    """A part of a circle through both corners, flatter than half of one."""
+    half, rise = (right - left) / 2, abs(corner - middle)
+    radius = (half ** 2 + rise ** 2) / (2 * rise)
+    side = 1 if middle < corner else -1
+    return [(x, middle + side * (radius - (radius ** 2 - (x - left - half) ** 2) ** 0.5)) for x in range(left, right + 1)]
+
+
 def arched(top, text=True):
     """Tokens from before Throne of Eldraine have a stone frame around an arched picture."""
-    left, right, corner, highest = 51, 620, 245, 113
-    # The arch is part of a circle, flatter than half of one.
-    half, rise = (right - left) / 2, corner - highest
-    radius = (half ** 2 + rise ** 2) / (2 * rise)
-    arch = [(x, highest + radius - (radius ** 2 - (x - left - half) ** 2) ** 0.5) for x in range(left, right + 1)]
-    return M15_FRAME + [(ART, arch + [(right, top - 4), (left, top - 4)], 0), TITLE] + type_bar(top, text)
+    left, right = 51, 620
+    return M15_FRAME + [(ART, arc(left, right, 245, 113) + [(right, top - 4), (left, top - 4)], 0), TITLE] + type_bar(top, text)
 
 
 def halves(frame, rows, title, art, kind, text):
@@ -134,11 +141,24 @@ MASKS = {
     "saga": M15_FRAME + [
         (PANEL, (45, 47, 628, 97), 14), (PANEL, (52, 107, 337, 782), 0),
         (ART, (337, 107, 620, 782), 0), (PANEL, (45, 789, 628, 841), 14)],
-    "future": [
-        (FRAME, (30, 30, 642, 905), 20), (PANEL, (80, 42, 626, 108), 20),
-        (ART, [(66, 118), (590, 118), (640, 160), (640, 528), (152, 528), (100, 460), (64, 370)], 0),
-        (PANEL, (72, 534, 626, 584), 0), (PANEL, (55, 590, 614, 828), 0)],
+    "textless_arched": [
+        (FRAME, (32, 32, 639, 905), 0), (PANEL, (52, 51, 622, 106), 14),
+        (ART, arc(50, 618, 233, 113) + arc(50, 618, 722, 843)[::-1], 0)],
+    "future": FUTURE + [
+        (ART, [
+            (128, 117), (112, 135), (95, 165), (80, 200), (64, 240), (58, 280), (56, 320), (61, 350), (70, 400), (95, 452),
+            (116, 482), (133, 500), (157, 518), (640, 518), (640, 188), (600, 157), (560, 133), (527, 117)], 0),
+        (PANEL, [(73, 530), (615, 530), (615, 579), (79, 579)], 0), (FRAME, (585, 532, 635, 582), 25),
+        (PANEL, [
+            (62, 588), (54, 630), (48, 680), (47, 705), (50, 750), (57, 795), (68, 830), (605, 830), (613, 800), (620, 750),
+            (622, 700), (619, 650), (615, 610), (610, 588)], 0)],
+    "future_textless": FUTURE + [
+        (ART, [
+            (133, 118), (100, 200), (80, 265), (74, 300), (69, 370), (69, 430), (73, 500), (80, 570), (92, 650), (108, 700),
+            (125, 734), (146, 762), (570, 762), (640, 722), (640, 182), (585, 148), (527, 118)], 0),
+        (PANEL, [(73, 773), (615, 773), (615, 822), (79, 822)], 0), (FRAME, (585, 775, 635, 825), 25)],
     "full_art": [(ART, (26, 27, 646, 870), 10)],
+    "japan_showcase": [(ART, (26, 27, 646, 870), 10)],
     "full_bleed": [(ART, (0, 0, 672, 936), 0)],
 
     # Tokens and full-art cards, by how much rules text they have.

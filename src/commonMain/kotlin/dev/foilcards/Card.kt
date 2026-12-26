@@ -50,6 +50,10 @@ data class Card(
     val powerBox: PowerBox? = null,
     val stamp: Stamp? = null,
     val faceMarks: FaceMarks? = null,
+    val serialPlate: SerialPlate? = null,
+    val foilStar: FoilStar? = null,
+    /** How many symbols the mana cost has. */
+    val manaSymbols: Int = 0,
     /** Set when scans show the foil itself, so the picture should come from another printing. */
     val plainTwin: PlainTwin? = null,
     val legendary: Boolean = false,
@@ -78,8 +82,14 @@ data class Card(
         watermark = if (print.watermark.isNotEmpty() && mask in WITH_WATERMARK) "${print.watermark}_${print.frame}" else null,
     )
 
+    /** The star to paint into the picture for this foil, unless the scan is of a foil and has it already. */
+    fun missingStar(foil: Foil, clean: Boolean): FoilStar? =
+        foilStar.takeIf { foil !in NO_STAR && (clean || treatments.any { it.foil == Foil.NONE }) }
+
     fun fitted(image: IntArray, width: Int, height: Int): Card = if (mask in FAMILIES) on(fitMask(mask, image, width, height)) else this
 }
+
+internal val NO_STAR = setOf(Foil.NONE, Foil.ETCHED)
 
 data class Print(
     val layout: String = "",
@@ -143,6 +153,7 @@ object Mask {
     const val PLANESWALKER_BORDERLESS_TALL = "planeswalker_borderless_tall"
     const val BATTLE = "battle"
     const val FUTURE = "future"
+    const val FUTURE_TEXTLESS = "future_textless"
     const val ARCHIVE_EN = "archive_en"
     /** Followed by a size, because the Japanese title box grows with the name. */
     const val ARCHIVE_JA = "archive_ja_"
@@ -150,6 +161,12 @@ object Mask {
     const val FULL_ART = "full_art"
     /** Artwork to the very edge, for unusual borderless cards. */
     const val FULL_BLEED = "full_bleed"
+
+    /** Player rewards and the serialized cards that look like them: a name, and art under a low arch. */
+    const val TEXTLESS_ARCHED = "textless_arched"
+
+    /** Art over the whole card, with outlined text and no boxes. */
+    const val JAPAN_SHOWCASE = "japan_showcase"
 
     const val BREAKING_NEWS = "breaking_news"
     const val VIKING = "viking"
@@ -169,6 +186,13 @@ class SpecialFrames(private val sets: Json) {
         return frames.child("numbers")?.text(number)?.ifEmpty { null }
             ?: frames.text(if (borderless) "borderless" else "bordered").ifEmpty { null }
     }
+
+    /** Where the number of a serialized card is: left, top, width and height. */
+    fun serialPlate(set: String, number: String): SerialPlate? {
+        val plates = sets.child(set)?.child("serial") ?: return null
+        val (left, top, width, height) = plates.words(number).ifEmpty { plates.words("all") }.ifEmpty { return null }.map { it.toInt() }
+        return SerialPlate(left, top, width, height, gold = set == "fin")
+    }
 }
 
 /** Turns a Scryfall card object into a [Card], or null when it has no image. */
@@ -180,7 +204,7 @@ fun parseCard(json: Json, frames: SpecialFrames, back: Boolean = false): Card? {
     val mask = chooseMask(json, face, frames)
     val hasPower = json.has("power") || face?.has("power") == true
     // Split and flip cards have their numbers in other places.
-    val usualPlace = json.text("layout") !in setOf("split", "flip") && !json.flag("textless")
+    val usualPlace = json.text("layout") !in setOf("split", "flip") && (!json.flag("textless") || mask == Mask.TEXTLESS_ARCHED || mask == Mask.FUTURE_TEXTLESS)
     val treatments = treatments(json, mask)
     // Scryfall only has dim photos of the metal cards. Those of this set were made from the Modern Horizons 3 cards with the same numbers.
     val metal = set == "purl" && treatments.any { it.foil == Foil.METAL_CARD }
@@ -196,7 +220,10 @@ fun parseCard(json: Json, frames: SpecialFrames, back: Boolean = false): Card? {
         mask = mask,
         oldFoil = released < "2003-07-28" && (frame == "1993" || frame == "1997"),
         treatments = treatments,
-        stamp = if (back) null else stamp(json.text("security_stamp"), frame),
+        stamp = if (back || mask == Mask.TEXTLESS_ARCHED) null else stamp(json.text("security_stamp"), frame),
+        serialPlate = if (back || "serialized" !in json.words("promo_types")) null else frames.serialPlate(set, number),
+        manaSymbols = textOf(json, face, "mana_cost").count { it == '{' },
+        foilStar = foilStar(set, number, released, mask, json.words("finishes")),
         plainTwin = plainTwin(json, treatments, back),
         legendary = legendary,
         crown = legendary && "legendary" in json.words("frame_effects"),
@@ -345,6 +372,7 @@ private fun chooseMask(json: Json, face: Json?, frames: SpecialFrames): String {
     val layout = json.text("layout")
 
     if (set == "sta" || set == "soa") return archiveMask(json, set)
+    if ("japanshowcase" in json.words("promo_types")) return Mask.JAPAN_SHOWCASE
     if ("showcase" in effects) {
         val special = frames.find(set, json.text("collector_number"), borderless)
         if (special == Mask.VIKING && "Planeswalker" in type) return Mask.VIKING_PLANESWALKER
@@ -359,6 +387,8 @@ private fun chooseMask(json: Json, face: Json?, frames: SpecialFrames): String {
             json.text("released_at") < "2019-10-04" -> "token_arched"
             else -> "token"
         }
+        json.flag("textless") && !borderless && "Land" !in type && (frame == "2003" || layout == "prepare") -> Mask.TEXTLESS_ARCHED
+        frame == "future" && json.flag("textless") -> Mask.FUTURE_TEXTLESS
         // Lands without text have a bar at the bottom, or nothing at all.
         json.flag("full_art") || json.flag("textless") ->
             if ("Land" in type) "${wholeCard}_land" else if (json.flag("textless")) wholeCard else "${wholeCard}_text"
@@ -413,6 +443,10 @@ fun lookOf(card: Card): String {
         "full_art_text", "full_art_land", Mask.FULL_ART -> "full art"
         "token", "token_arched" -> "token"
         "token_borderless" -> "borderless token"
+        Mask.TEXTLESS_ARCHED -> "textless"
+        Mask.JAPAN_SHOWCASE -> "Japan showcase"
+        Mask.FUTURE -> "Future Sight frame"
+        Mask.FUTURE_TEXTLESS -> "Future Sight frame, textless"
         "borderless_text", "planeswalkers_borderless", "sagas_borderless", "full_bleed_text", "full_bleed_land", Mask.FULL_BLEED -> "borderless"
         Mask.ARCHIVE_EN -> "Mystical Archive"
         else -> card.mask.replace('_', ' ') + " border"

@@ -141,6 +141,11 @@ async function makeLayer(anyCard, foil) {
   const { width, height } = picture;
   let image = painted(width, height, (context) => context.drawImage(picture, 0, 0));
   if (clean) image = anyCard.withOwnBorder(image, width, height);
+  image = anyCard.withFoilStar(image, width, height, foil, Boolean(clean));
+  if (anyCard.hasSerialPlate) {
+    const scan = clean ? await attempt("no serial number", bitmap(anyCard.imageUrl)) : picture;
+    if (scan) image = anyCard.withSerialPlate(image, painted(width, height, (context) => context.drawImage(scan, 0, 0, width, height)), width, height);
+  }
   const card = anyCard.fitted(image, width, height);
   const [mask, pattern, watermark] = await Promise.all([
     assetPixels(card.maskFile(foil), width, height),

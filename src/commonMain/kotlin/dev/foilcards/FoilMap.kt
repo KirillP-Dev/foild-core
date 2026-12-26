@@ -5,6 +5,9 @@ import kotlin.math.hypot
 private val BUSY = setOf(Foil.SURGE, Foil.CONFETTI, Foil.FRACTURE)
 /** These have beams or rings bright enough to cross the frame and the text box. */
 private val BEAMS = setOf(Foil.DRAGONSCALE, Foil.MANA, Foil.RIPPLE)
+/** Cards with these frames have no foil on the artwork and in the text box, except for foils with a pattern of their own. */
+private val OLD_FRAMES = setOf(Mask.CLASSIC_1993, Mask.CLASSIC_1997, "split_1997")
+private val PLAIN_INSIDE = setOf(Foil.TRADITIONAL, Foil.DOUBLE_RAINBOW, Foil.ETCHED)
 
 /**
  * Works out where the foil shows through, for one card and one treatment.
@@ -55,12 +58,16 @@ fun foilMap(
     val busy = foil in BUSY
     val confetti = foil == Foil.CONFETTI
     val vault = foil == Foil.VAULT
+    val fracture = foil == Foil.FRACTURE
+    // This text has no box, only a black outline, which tells it from white in the artwork.
+    val ink = if (card.mask == Mask.JAPAN_SHOWCASE) blur(FloatArray(size) { 1 - step(0.10f, 0.20f, light[it]) }, width, height, width / 130) else null
     // Solid black, such as the strip at the bottom of borderless cards, lets nothing through.
-    val least = if (beams || vault) 0.40f else 0.10f
+    val least = if (beams || vault) 0.40f else if (fracture) 0.30f else 0.10f
     // On real cards frames show far less colour than the artwork.
-    val frameStrength = if (busy || beams || vault || foil == Foil.TEXTURED) 0.60f else if (woodland) 0.50f else 0.34f
+    val frameStrength = if (busy || beams || vault || foil == Foil.TEXTURED || foil == Foil.DOUBLE_RAINBOW) 0.60f else if (woodland) 0.50f else 0.34f
+    val frameOnly = card.mask in OLD_FRAMES && foil in PLAIN_INSIDE
     val panelStrength = when {
-        card.oldFoil -> 0f
+        card.oldFoil || frameOnly -> 0f
         confetti -> 0.60f
         beams -> 0.45f
         woodland || vault -> 0.30f
@@ -80,8 +87,10 @@ fun foilMap(
 
         // Artwork: stretched to the card's own range, plus a lift where it outshines its surroundings.
         val relative = (smooth[i] - low) / (high - low)
-        val artOpen = (least + (1 - least) * step(0.05f, 1f, 0.8f * relative + 1.3f * (smooth[i] - surroundings[i]))) *
+        var artOpen = (least + (1 - least) * step(0.05f, 1f, 0.8f * relative + 1.3f * (smooth[i] - surroundings[i]))) *
             step(0.06f, 0.14f, light[i])
+        if (ink != null) artOpen *= 1 - step(0.20f, 0.35f, ink[i]) * step(0.40f, 0.60f, light[i]) * (1 - step(0.15f, 0.30f, vividness(image[i])))
+        if (frameOnly) artOpen = 0f
         // Frames are evenly foiled. Black lines are solid ink.
         var frameOpen = frameStrength * step(0.04f, 0.30f, light[i])
         // Old foils had the white name and power/toughness printed in solid white ink.
@@ -91,7 +100,7 @@ fun foilMap(
         if (confetti) panelOpen *= 1 - 0.6f * step(0.55f, 0.75f, light[i])
         if (watermark != null && foil != Foil.EMBOSSED) panelOpen = maxOf(panelOpen, 0.85f * red(watermark[i]) * step(0.12f, 0.40f, light[i]))
         // Black borders are black ink on top of the foil, so only old white and silver borders show any.
-        val borderOpen = 0.5f * step(0.25f, 0.7f, light[i])
+        val borderOpen = (if (fracture) 0.95f else 0.5f) * step(0.25f, 0.7f, light[i])
         val stampOpen = stamp * 0.9f * step(0.10f, 0.35f, light[i])
 
         val usual = if (breakingNews) {
@@ -152,6 +161,9 @@ fun foilMap(
         }
         if (pattern != null && foil != Foil.METALLIC_LINES) metal[i] = marked
     }
+    closeManaSymbols(open, width, card)
+    if (foil !in NO_STAR) card.foilStar?.let { openFoilStar(open, image, width, height, it) }
+    if (foil != Foil.NONE) card.serialPlate?.let { openSerialPlate(open, metal, image, width, height, it) }
     scan?.copyInto(open)
     if (foil == Foil.TEXTURED) {
         // Only these have ribs on the frame and in the text box too.
@@ -233,7 +245,7 @@ private fun textBoxes(regions: IntArray, width: Int, height: Int): BooleanArray 
 
 private fun byte(v: Float) = (v.coerceIn(0f, 1f) * 255 + 0.5f).toInt()
 
-private fun step(from: Float, to: Float, v: Float): Float {
+internal fun step(from: Float, to: Float, v: Float): Float {
     val t = ((v - from) / (to - from)).coerceIn(0f, 1f)
     return t * t * (3 - 2 * t)
 }

@@ -14,7 +14,9 @@ private val USUAL = PowerBox(523, 832, 634, 887)
 
 private val BY_MASK = mapOf(
     Mask.MODERN_2003 to PowerBox(498, 829, 605, 888),
-    Mask.FUTURE to PowerBox(510, 833, 616, 896),
+    Mask.FUTURE to PowerBox(510, 832, 621, 898),
+    Mask.FUTURE_TEXTLESS to PowerBox(510, 832, 621, 898),
+    Mask.TEXTLESS_ARCHED to PowerBox(497, 832, 620, 892, radius = 10),
     "assassin" to PowerBox(530, 823, 638, 886, radius = 4),
     "dossier" to PowerBox(522, 824, 643, 885, radius = 6),
     "magnified" to PowerBox(522, 824, 643, 885, radius = 6),

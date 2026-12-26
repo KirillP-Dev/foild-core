@@ -4,7 +4,7 @@ import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 plugins { id("org.jetbrains.kotlin.multiplatform") version "2.2.20" }
 
 group = "dev.foilcards"
-version = "1.0"
+version = "1.1"
 
 kotlin {
     jvm { compilerOptions { jvmTarget.set(JvmTarget.JVM_17) } }

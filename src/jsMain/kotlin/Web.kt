@@ -74,7 +74,19 @@ class FoilCard internal constructor(private val card: Card) {
 
     /** The clean printing has a black border where this one can have a silver one. */
     fun withOwnBorder(image: Uint8ClampedArray, width: Int, height: Int): Uint8ClampedArray =
-        if (card.plainTwin?.silverBorder != true) image else bytes(numbers(image).also { paintBorderSilver(it, width, height) })
+        if (card.plainTwin?.silverBorder != true) image else bytes(numbers(image).also { paintBorderSilver(it, width, height, card) })
+
+    /** With the shooting star of old foils, where [image] doesn't show it. [clean] when it is another printing's picture. */
+    fun withFoilStar(image: Uint8ClampedArray, width: Int, height: Int, foil: Int, clean: Boolean): Uint8ClampedArray {
+        val star = card.missingStar(foilOf(foil), clean) ?: return image
+        return bytes(numbers(image).also { paintFoilStar(it, width, height, star) })
+    }
+
+    val hasSerialPlate = card.serialPlate != null
+
+    /** With the number of a serialized card, taken from [scan], its own picture. */
+    fun withSerialPlate(image: Uint8ClampedArray, scan: Uint8ClampedArray, width: Int, height: Int): Uint8ClampedArray =
+        bytes(numbers(image).also { paintSerialPlate(it, numbers(scan), width, height, card.serialPlate!!) })
 
     fun foilMap(
         image: Uint8ClampedArray, width: Int, height: Int, foil: Int,
