@@ -32,6 +32,7 @@ fun foilMap(
     scan: FloatArray? = null, pattern: IntArray? = null, watermark: IntArray? = null,
 ): IntArray {
     val size = width * height
+    val logo = foil == Foil.EMBOSSED || foil == Foil.AMPERSAND
     val light = FloatArray(size)
     val intensity = FloatArray(size)
     for (i in 0 until size) {
@@ -98,7 +99,7 @@ fun foilMap(
         var panelOpen = panelStrength * if (beams || confetti) step(0.06f, 0.25f, light[i]) else step(0.30f, 0.85f, light[i])
         // White lettering stays readable between the flakes.
         if (confetti) panelOpen *= 1 - 0.6f * step(0.55f, 0.75f, light[i])
-        if (watermark != null && foil != Foil.EMBOSSED) panelOpen = maxOf(panelOpen, 0.85f * red(watermark[i]) * step(0.12f, 0.40f, light[i]))
+        if (watermark != null && !logo) panelOpen = maxOf(panelOpen, 0.85f * red(watermark[i]) * step(0.12f, 0.40f, light[i]))
         // Black borders are black ink on top of the foil, so only old white and silver borders show any.
         val borderOpen = (if (fracture) 0.95f else 0.5f) * step(0.25f, 0.7f, light[i])
         val stampOpen = stamp * 0.9f * step(0.10f, 0.35f, light[i])
@@ -107,7 +108,7 @@ fun foilMap(
             // Printed like a newspaper. Only the colours in the picture reflect, and mildly.
             0.45f * art * step(0.10f, 0.26f, vividness(image[i])) * step(0.10f, 0.30f, light[i]) + stampOpen
         } else strength * (art * artOpen + frame * frameOpen + panel * panelOpen + border * borderOpen) + stampOpen
-        val marked = red((if (foil == Foil.EMBOSSED) watermark else pattern)?.get(i) ?: 0)
+        val marked = red((if (logo) watermark else pattern)?.get(i) ?: 0)
         when (foil) {
             Foil.NONE -> Unit
             // The stars shine through the boxes too. Only the rim is plain print: the card's edge, and on
@@ -141,12 +142,13 @@ fun foilMap(
                 metal[i] = (1 - art) * goldness(image[i])
                 open[i] = usual
             }
-            // The logo is bare foil over the whole card, and shines like the symbols behind rules text. Solid black
-            // text on pale paper stays readable, while dark artwork and dark boxes take part.
+            // Only the logo has foil. Solid black text on pale paper stays readable, while dark artwork and dark boxes
+            // take part.
             Foil.EMBOSSED -> {
                 val ink = panel * step(0.35f, 0.55f, around!![i]) * (1 - step(0.15f, 0.45f, light[i]))
-                open[i] = maxOf(usual, 0.85f * marked * (1 - border) * (1 - step(0.55f, 0.75f, light[i]) * panel * 0.3f) * (1 - ink))
+                open[i] = maxOf(stampOpen, 0.85f * marked * (1 - border) * (1 - step(0.55f, 0.75f, light[i]) * panel * 0.3f) * (1 - ink))
             }
+            Foil.AMPERSAND -> open[i] = usual * (1 - 0.12f * marked)
             // The ribs are pressed into the whole card, so they shine through black ink too.
             Foil.TEXTURED -> open[i] = maxOf(usual, 0.65f + 0.25f * art * artOpen - 0.30f * (panel + border)) *
                 (1 - 0.6f * panel * step(0.55f, 0.75f, light[i]))
@@ -159,7 +161,7 @@ fun foilMap(
             }
             else -> open[i] = usual
         }
-        if (pattern != null && foil != Foil.METALLIC_LINES) metal[i] = marked
+        if (logo || pattern != null && foil != Foil.METALLIC_LINES) metal[i] = marked
     }
     closeManaSymbols(open, width, card)
     if (foil !in NO_STAR) card.foilStar?.let { openFoilStar(open, image, width, height, it) }

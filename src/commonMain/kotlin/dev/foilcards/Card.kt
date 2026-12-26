@@ -9,7 +9,7 @@ enum class Foil(val shaderId: Int) {
     SPOTS(22),
     /** Metallic ink in thin lines all over the card, where the light moves more slowly. */
     METALLIC_LINES(23),
-    /** Traditional foil with a large logo in clear, raised varnish on top. */
+    /** Plain print with a large, glossy logo of broken glass. */
     EMBOSSED(24),
     /** Traditional foil with notes that only show where they catch the light. */
     INVISIBLE_INK(25),
@@ -23,6 +23,8 @@ enum class Foil(val shaderId: Int) {
     VAULT(31),
     /** Not a foil: the whole card is a sheet of dark metal. */
     METAL_CARD(32),
+    /** Traditional foil under a large, glossy ampersand, which dims it a little. */
+    AMPERSAND(33),
 }
 
 /** One way a printing is sold. */
@@ -136,7 +138,8 @@ private fun plainTwin(json: Json, treatments: List<Treatment>, back: Boolean): P
 /** Scans of these foils have their pattern and some of the rainbow in them, or gold that looks black. */
 private val SHOWS_IN_SCANS = setOf(
     Foil.MANA, Foil.STEP_AND_COMPLEAT, Foil.GILDED, Foil.SURGE, Foil.CONFETTI, Foil.FRACTURE, Foil.RIPPLE, Foil.HALO, Foil.GALAXY,
-    Foil.DOUBLE_RAINBOW, Foil.RAINBOW, Foil.TEXTURED, Foil.DRAGONSCALE, Foil.EMBOSSED, Foil.INVISIBLE_INK,
+    Foil.DOUBLE_RAINBOW, Foil.RAINBOW, Foil.TEXTURED, Foil.DRAGONSCALE, Foil.EMBOSSED, Foil.AMPERSAND,
+    Foil.INVISIBLE_INK,
 )
 
 /** Names of region masks in assets/masks that the rules use in several places. */
@@ -253,7 +256,7 @@ private fun varnish(json: Json, treatments: List<Treatment>): String? {
     fun has(foil: Foil) = treatments.any { it.foil == foil }
     return when {
         set == "sta" -> "archive/$card"
-        has(Foil.EMBOSSED) -> "embossed_$set"
+        has(Foil.EMBOSSED) || has(Foil.AMPERSAND) -> "embossed_$set"
         has(Foil.INVISIBLE_INK) -> "ink/$card"
         has(Foil.TEXTURED) -> "ribs/$card"
         has(Foil.FACET) -> "facet/$card"
@@ -344,7 +347,8 @@ fun treatments(json: Json, mask: String): List<Treatment> {
                 mask == Mask.WOODLAND -> Treatment("Foil", Foil.SPOTS)
                 else -> Treatment("Foil", Foil.TRADITIONAL)
             }
-            add(FOIL_PATTERNS.entries.firstOrNull { it.key in promos }?.value ?: usual)
+            val pattern = FOIL_PATTERNS.entries.firstOrNull { it.key in promos }?.value
+            add(if (set == "pafr" && pattern?.foil == Foil.EMBOSSED) Treatment("Ampersand foil", Foil.AMPERSAND) else pattern ?: usual)
         }
         if ("nonfoil" in finishes) add(Treatment("Nonfoil", Foil.NONE))
     }
