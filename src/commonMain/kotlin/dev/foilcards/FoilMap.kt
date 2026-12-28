@@ -3,29 +3,21 @@ package dev.foilcards
 import kotlin.math.hypot
 
 private val BUSY = setOf(Foil.SURGE, Foil.CONFETTI, Foil.FRACTURE)
-/** These have beams or rings bright enough to cross the frame and the text box. */
-private val BEAMS = setOf(Foil.DRAGONSCALE, Foil.MANA, Foil.RIPPLE)
+/** These have beams, rings or lines bright enough to cross the frame and the text box. */
+private val BEAMS = setOf(Foil.DRAGONSCALE, Foil.MANA, Foil.RIPPLE, Foil.HALO)
 /** Cards with these frames have no foil on the artwork and in the text box, except for foils with a pattern of their own. */
 private val OLD_FRAMES = setOf(Mask.CLASSIC_1993, Mask.CLASSIC_1997, "split_1997")
 private val PLAIN_INSIDE = setOf(Foil.TRADITIONAL, Foil.DOUBLE_RAINBOW, Foil.ETCHED)
 
 /**
- * Works out where the foil shows through, for one card and one treatment.
+ * Works out where the foil shows through. White ink under the darker parts of a real card blocks the shine, which this estimates
+ * from the colours of the picture.
  *
- * Real foil cards are printed on a shiny sheet. A layer of white ink goes down first and blocks the
- * shine under the darker parts of the artwork, so the light and vivid parts gleam while the rest
- * stays matte. That layer isn't published, so this estimates it from the colours of the card image.
+ * All pictures are ARGB pixels of the same size. In the result red is how much foil shows, green is metallic or neon ink or a
+ * foil pattern, and blue is the height for the shader. For textured foil green and blue are the direction of the [ribs].
  *
- * [image] and [regions] are ARGB pixels of the same size. In the result red is how much foil shows,
- * green is metallic or neon ink or a foil pattern, and blue is a smoothed copy of red that the shader uses as height.
- *
- * [pattern] is a picture of the same size with the scales of dragonscale foil or the symbols of mana foil in
- * white. It goes in green. For textured foil it says which way the ribs run.
- *
- * [watermark] has the symbol behind the rules text, or the logo of embossed foil, in white. No white ink lies under it, so
- * it shines far more than what is around it. The text on top of it doesn't.
- *
- * [scan] is a foil map measured from the real card, in greys from 0 to 1. It replaces the estimate.
+ * [pattern] is the picture from [patternFile], and [watermark] the symbol behind the rules text or the logo, in white.
+ * [scan] is a foil map measured from the real card, from 0 to 1. It replaces the estimate.
  */
 fun foilMap(
     image: IntArray, regions: IntArray, width: Int, height: Int, card: Card, foil: Foil,
@@ -38,17 +30,16 @@ fun foilMap(
     for (i in 0 until size) {
         val r = red(image[i]); val g = green(image[i]); val b = blue(image[i])
         light[i] = light(image[i])
-        // Vivid colours count as intense even when they aren't light, so fire and magic glow.
-        // Red counts for a little less: whole red pictures would otherwise light up at once.
+        // Vivid colours count as intense even when they aren't light. Red counts for a little less, or whole red pictures
+        // would light up at once.
         val redness = (r - maxOf(g, b)).coerceIn(0f, 1f)
         val vivid = vividness(image[i]) * (1 - 0.35f * redness)
         intensity[i] = 0.65f * light[i] + 0.35f * vivid
     }
     val smooth = blur(intensity, width, height, 1)
     val surroundings = blur(smooth, width, height, width / 14)
-    // How light the paper around each spot is, which tells black text from a dark box.
+    // Tells black text from a dark box.
     val around = if (foil == Foil.EMBOSSED) blur(light, width, height, width / 50) else null
-    // On woodland cards the spots show clearly on the frame and text box too.
     val woodland = card.mask == Mask.WOODLAND
     // Kaldheim's carved frame is calmer than others, and so is its artwork.
     val strength = if (card.mask == Mask.VIKING || card.mask == Mask.VIKING_PLANESWALKER) 0.45f else if (card.darkFoil) 0.7f else 1f
@@ -64,7 +55,6 @@ fun foilMap(
     val ink = if (card.mask == Mask.JAPAN_SHOWCASE) blur(FloatArray(size) { 1 - step(0.10f, 0.20f, light[it]) }, width, height, width / 130) else null
     // Solid black, such as the strip at the bottom of borderless cards, lets nothing through.
     val least = if (beams || vault) 0.40f else if (fracture) 0.30f else 0.10f
-    // On real cards frames show far less colour than the artwork.
     val frameStrength = if (busy || beams || vault || foil == Foil.TEXTURED || foil == Foil.DOUBLE_RAINBOW) 0.60f else if (woodland) 0.50f else 0.34f
     val frameOnly = card.mask in OLD_FRAMES && foil in PLAIN_INSIDE
     val panelStrength = when {
@@ -86,18 +76,16 @@ fun foilMap(
         val panel = (blue(regions[i]) - stamp).coerceAtLeast(0f)
         val border = (1 - art - frame - panel - stamp).coerceIn(0f, 1f)
 
-        // Artwork: stretched to the card's own range, plus a lift where it outshines its surroundings.
+        // Stretched to the card's own range, plus a lift where it outshines its surroundings.
         val relative = (smooth[i] - low) / (high - low)
         var artOpen = (least + (1 - least) * step(0.05f, 1f, 0.8f * relative + 1.3f * (smooth[i] - surroundings[i]))) *
             step(0.06f, 0.14f, light[i])
         if (ink != null) artOpen *= 1 - step(0.20f, 0.35f, ink[i]) * step(0.40f, 0.60f, light[i]) * (1 - step(0.15f, 0.30f, vividness(image[i])))
         if (frameOnly) artOpen = 0f
-        // Frames are evenly foiled. Black lines are solid ink.
         var frameOpen = frameStrength * step(0.04f, 0.30f, light[i])
         // Old foils had the white name and power/toughness printed in solid white ink.
         if (card.oldFoil) frameOpen *= 1 - step(0.86f, 0.96f, light[i])
         var panelOpen = panelStrength * if (beams || confetti) step(0.06f, 0.25f, light[i]) else step(0.30f, 0.85f, light[i])
-        // White lettering stays readable between the flakes.
         if (confetti) panelOpen *= 1 - 0.6f * step(0.55f, 0.75f, light[i])
         if (watermark != null && !logo) panelOpen = maxOf(panelOpen, 0.85f * red(watermark[i]) * step(0.12f, 0.40f, light[i]))
         // Black borders are black ink on top of the foil, so only old white and silver borders show any.
@@ -119,15 +107,11 @@ fun foilMap(
                 val paleBox = panelStrength * 2 * step(0.30f, 0.85f, light[i])
                 open[i] = art * artOpen + panel * (if (rim) boxOpen else paleBox) + (if (rim) 0f else frame * frameOpen) + stampOpen
             }
-            // Etched cards have metallic paint on the frame and only touches of it elsewhere.
             Foil.ETCHED -> open[i] = art * artOpen * (if (card.plainArt) 0f else 0.45f) + frame * frameOpen + panel * panelOpen * 0.25f
-            // Every card has a picture of its own metallic ink, because the frame isn't in quite the same place on each.
             Foil.METALLIC_INK -> metal[i] = marked
             // The marked lines are a little wide, and take in paper and black border next to them.
             Foil.METALLIC_LINES -> metal[i] = marked * step(0.06f, 0.13f, light[i]) * (1 - step(0.55f, 0.72f, light[i]))
             Foil.SILVER -> open[i] = (0.15f + 0.85f * step(0.25f, 0.8f, light[i])) * step(0.05f, 0.14f, light[i])
-            // The whole card is a slick, with the black drawn over it in raised ink.
-            // Lettering picks up less of it, so it stays readable.
             Foil.OIL_SLICK -> {
                 val letter = panel * step(0.45f, 0.65f, light[i])
                 open[i] = step(0.07f, 0.30f, light[i]) * (1 - 0.2f * panel) * (1 - 0.6f * letter)
@@ -137,7 +121,6 @@ fun foilMap(
                 metal[i] = frame
                 open[i] = stampOpen
             }
-            // Raised gold with traditional foil around it.
             Foil.RAISED -> {
                 metal[i] = (1 - art) * goldness(image[i])
                 open[i] = usual
@@ -153,7 +136,6 @@ fun foilMap(
             Foil.TEXTURED -> open[i] = maxOf(usual, 0.65f + 0.25f * art * artOpen - 0.30f * (panel + border)) *
                 (1 - 0.6f * panel * step(0.55f, 0.75f, light[i]))
             Foil.GOLD -> metal[i] = goldness(image[i])
-            // Twinkles through every ink, so the shader needs to know nothing but where the paper ends.
             Foil.DAZZLE, Foil.METAL_CARD -> open[i] = 1f
             Foil.NEON_INK -> {
                 metal[i] = step(0.35f, 0.65f, vividness(image[i]))
@@ -180,7 +162,6 @@ fun foilMap(
     }
     val height3d = when (foil) {
         Foil.GILDED, Foil.RAISED -> metal
-        // Engraved: the lighter, the higher.
         Foil.METAL_CARD -> light
         else -> open
     }
@@ -191,10 +172,9 @@ fun foilMap(
 }
 
 /**
- * Which way the ribs of textured foil run. As the cosine and sine of twice the angle, moved to 0..1, because a rib has no
- * front end. [traced] has them in red and green as seen in the scan of the card, shorter where the scan is
- * unclear. There they follow the shapes in the artwork, and run smoothly on where it has none. The deeper the ribs, the
- * longer the result.
+ * Which way the ribs of textured foil run, as the cosine and sine of twice the angle, moved to 0..1. The deeper the ribs, the
+ * longer the result. [traced] has them in red and green as seen in the scan of the card, shorter where the scan is unclear.
+ * There they follow the shapes in the artwork.
  */
 private fun ribs(light: FloatArray, regions: IntArray, traced: IntArray?, onFrame: Boolean, width: Int, height: Int): Pair<FloatArray, FloatArray> {
     val soft = blur(light, width, height, 2)
@@ -259,10 +239,7 @@ internal fun goldness(p: Int): Float {
     return step(0.30f, 0.45f, (r - b) / (r + 0.001f)) * step(0.30f, 0.50f, r) * step(0.35f, 0.55f, (g - b) / (r - b + 0.001f))
 }
 
-private fun vividness(p: Int): Float {
-    val top = maxOf(red(p), green(p), blue(p))
-    return top - minOf(red(p), green(p), blue(p))
-}
+private fun vividness(p: Int) = brightest(p) - minOf(red(p), green(p), blue(p))
 
 /** The dark and bright ends of the artwork, without the most extreme pixels. */
 private fun artRange(values: FloatArray, regions: IntArray): Pair<Float, Float> {

@@ -1,11 +1,8 @@
 package dev.foilcards
 
 /**
- * Where the logos of Wizards and its events come from. They are not part of Foild: it loads them while it runs, and shows a card
- * without its logo when there is none at the address. This is the only place with links to them, so to stop using them, empty
- * [LOGOS].
- *
- * The pictures belong to the Mana font and Keyrune by Andrew Gioia, which point to these public copies for use in other projects.
+ * Where the logos of Wizards and its events come from: public copies of the Mana font and Keyrune by Andrew Gioia. They are not
+ * part of Foild. This is the only place with links to them, so to stop using them, empty [LOGOS].
  */
 private const val SITE = "https://cdn.jsdelivr.net/npm/mana-font@1.18.0/svg"
 private const val SET_SYMBOLS = "https://cdn.jsdelivr.net/npm/keyrune@3.20.0/svg"

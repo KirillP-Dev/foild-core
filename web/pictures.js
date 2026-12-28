@@ -7,7 +7,7 @@ const API = "https://api.scryfall.com";
 
 let nextRequest = 0;
 
-/** Fetches a file. Undefined when it doesn't exist. Requests to Scryfall's API are spaced, because it locks out those that ask too quickly. */
+/** Undefined when the file doesn't exist. Requests to Scryfall's API are spaced, because it locks out those that ask too quickly. */
 async function load(url, options) {
   if (url.startsWith(API)) {
     const turn = Math.max(Date.now(), nextRequest);
@@ -20,7 +20,8 @@ async function load(url, options) {
   return response;
 }
 
-const cardObject = async (id) => (await load(`${API}/cards/${id}`))?.json();
+/** The card with this id, or this set and number, such as fdn/391. */
+const cardObject = async (id) => (await load(`${API}/cards/${id.split("/").map(encodeURIComponent).join("/")}`))?.json();
 
 /** Loads something once for all cards, or again after it failed. The page has its own function asset, which gives the address of a file. */
 const once = (work) => {
@@ -33,10 +34,12 @@ const once = (work) => {
 
 const specialFrames = once(async () => (await load(asset("masks/frames.json"))).json());
 
-const loadShaders = once(async () => {
+async function readShaders() {
   const [vertex, fragment] = await Promise.all(["vert", "frag"].map(async (type) => (await load(asset(`shaders/foil.${type}`))).text()));
   return { vertex, fragment };
-});
+}
+
+const loadShaders = once(readShaders);
 
 /** The picture of a printing that looks the same without the foil pattern, for cards that need it. */
 async function cleanPicture(card) {
@@ -76,7 +79,7 @@ async function assetPixels(path, width, height) {
 
 /** The same as painted, for things placed by the pixels of Scryfall's large pictures. */
 const paintedOnCard = (width, height, draw) => painted(width, height, (context) => {
-  context.scale(width / 672, height / 936);
+  context.scale(width / foild.pictureWidth, height / foild.pictureHeight);
   draw(context);
 });
 
@@ -92,7 +95,34 @@ async function scatteredPixels(path, width, height) {
   });
 }
 
-/** A logo that isn't part of Foild, loaded from its site and drawn where it lies on the card. Follows drawLogo in CardArt.kt. */
+/**
+ * The same pattern in a new order for every card, made from only the five symbols. The same symbol never touches itself.
+ * A page chooses this with the constant buildMana, which it has to define like the function asset.
+ */
+async function builtManaPixels(width, height) {
+  const symbols = await bitmap(asset(foild.manaSymbols));
+  const size = symbols.height, count = symbols.width / size;
+  // How far apart the symbols are in patterns/mana.webp.
+  const stepX = 156, stepY = 127.5;
+  const scale = width / foild.cardWidth / foild.manaScale;
+  const columns = Math.ceil(width / scale / stepX) + 2, rows = Math.ceil(height / scale / stepY) + 2;
+  const picked = new Uint8Array(rows * columns);
+  const left = -Math.random() * stepX - stepX / 2, top = -Math.random() * stepY - size / 2;
+  return painted(width, height, (context) => {
+    context.scale(scale, scale);
+    for (let row = 0, i = 0; row < rows; row++) {
+      const shifted = row % 2;
+      for (let column = 0; column < columns; column++, i++) {
+        const above = i - columns + (shifted ? 1 : -1);
+        do picked[i] = Math.random() * count;
+        while (column && picked[i] === picked[i - 1] || row && (picked[i] === picked[i - columns] || picked[i] === picked[above]));
+        context.drawImage(symbols, picked[i] * size, 0, size, size, left + (column + shifted / 2) * stepX, top + row * stepY, size, size);
+      }
+    }
+  });
+}
+
+/** Follows drawLogo in CardArt.kt. */
 async function logoPixels(logo, width, height) {
   const file = await load(logo.url, { referrerPolicy: "no-referrer" });
   const svg = file && (await file.text());
@@ -129,7 +159,8 @@ async function watermarkPixels(path, width, height) {
 
 function patternPixels(card, foil, width, height) {
   const path = card.patternFile(foil);
-  return path && (path === foild.manaPattern ? scatteredPixels : assetPixels)(path, width, height);
+  if (path === foild.manaPattern) return buildMana ? builtManaPixels(width, height) : scatteredPixels(path, width, height);
+  return path && assetPixels(path, width, height);
 }
 
 /** A card with one treatment, ready to draw: { image, map, foil, marks }, both pictures as ImageData. */

@@ -3,6 +3,9 @@
 /** How much wider than the card the canvas is on each side, in parts of the card. Leaning corners come closer and need room. */
 const ROOM = 0.12;
 
+/** A random place on the foil sheet to cut a card from: x, y and the angle of its strips, which lean up to 60 degrees from upright. */
+const randomCut = () => [Math.random() * 100, Math.random() * 100, Math.PI * (0.5 + (Math.random() * 2 - 1) / 3)];
+
 class FoilRenderer {
   /** Throws when the browser can't draw it. */
   constructor(canvas, shaders) {
@@ -23,12 +26,14 @@ class FoilRenderer {
     gl.uniform1i(this.uniform("uMap"), 1);
     gl.uniform1f(this.uniform("uLight"), 1);
     gl.uniform2f(this.uniform("uTurn"), 1, 0);
-    // No two real cards are cut from the foil sheet in the same place. Its strips lean up to 60 degrees from upright.
-    const angle = Math.PI * (0.5 + (Math.random() * 2 - 1) / 3);
-    gl.uniform2f(this.uniform("uOffset"), Math.random() * 100, Math.random() * 100);
-    gl.uniform2f(this.uniform("uGrain"), Math.cos(angle), Math.sin(angle));
+    this.cutFrom(randomCut());
     this.lean = [0, 0];
     this.target = [0, 0];
+  }
+
+  cutFrom([x, y, angle]) {
+    this.gl.uniform2f(this.uniform("uOffset"), x, y);
+    this.gl.uniform2f(this.uniform("uGrain"), Math.cos(angle), Math.sin(angle));
   }
 
   /** Takes what makeLayer returns. */
@@ -62,6 +67,12 @@ class FoilRenderer {
     this.target[0] = x;
     this.target[1] = y;
     if (!this.frame) this.start();
+  }
+
+  /** Pushes the card down where the pointer is. Its place on the element itself is right on turned cards too. */
+  leanToPointer(event, element) {
+    const place = (at, whole) => Math.min(Math.max(at / whole, 0), 1) * 2 - 1;
+    this.leanTo(place(event.offsetX, element.offsetWidth), -place(event.offsetY, element.offsetHeight));
   }
 
   start() {

@@ -4,38 +4,13 @@ enum class Foil(val shaderId: Int) {
     NONE(0), TRADITIONAL(1), SURGE(2), GALAXY(3), ETCHED(4), METALLIC_INK(5), SILVER(6), OIL_SLICK(7),
     STEP_AND_COMPLEAT(8), HALO(9), CONFETTI(10), RIPPLE(11), FRACTURE(12), DOUBLE_RAINBOW(13), RAINBOW(14),
     TEXTURED(15), GILDED(16), NEON_INK(17), MANA(18), FIRST_PLACE(19), DRAGONSCALE(20),
-    RAISED(21),
-    /** Traditional foil broken up into very large, slightly inclined spots instead of a straight band. */
-    SPOTS(22),
-    /** Metallic ink in thin lines all over the card, where the light moves more slowly. */
-    METALLIC_LINES(23),
-    /** Plain print with a large, glossy logo of broken glass. */
-    EMBOSSED(24),
-    /** Traditional foil with notes that only show where they catch the light. */
-    INVISIBLE_INK(25),
-    COSMIC(26), SINGULARITY(27),
-    /** Mirror shards that each lean their own way, over traditional foil. */
-    FACET(28),
-    /** Glittering gold wherever the card is printed in gold, and plain print elsewhere. */
-    GOLD(29),
-    /** A fine grid of dots that twinkle one by one, over black ink too. */
-    DAZZLE(30),
-    VAULT(31),
-    /** Not a foil: the whole card is a sheet of dark metal. */
-    METAL_CARD(32),
-    /** Traditional foil under a large, glossy ampersand, which dims it a little. */
-    AMPERSAND(33),
+    RAISED(21), SPOTS(22), METALLIC_LINES(23), EMBOSSED(24), INVISIBLE_INK(25), COSMIC(26), SINGULARITY(27), FACET(28),
+    GOLD(29), DAZZLE(30), VAULT(31), METAL_CARD(32), AMPERSAND(33),
 }
 
-/** One way a printing is sold. */
-data class Treatment(
-    val label: String,
-    val foil: Foil,
-    /** Drawn with a map measured by the scanner app instead of the estimate. */
-    val scanned: Boolean = false,
-)
+/** One way a printing is sold. A [scanned] one is drawn with a map measured by the scanner app instead of the estimate. */
+data class Treatment(val label: String, val foil: Foil, val scanned: Boolean = false)
 
-/** One printing of a card that comes in foil, with everything needed to draw it. */
 data class Card(
     /** Scryfall's id of the printing, with "-back" added for the back face. Scanned maps are saved under it. */
     val id: String,
@@ -54,7 +29,6 @@ data class Card(
     val faceMarks: FaceMarks? = null,
     val serialPlate: SerialPlate? = null,
     val foilStar: FoilStar? = null,
-    /** How many symbols the mana cost has. */
     val manaSymbols: Int = 0,
     /** Set when scans show the foil itself, so the picture should come from another printing. */
     val plainTwin: PlainTwin? = null,
@@ -63,7 +37,7 @@ data class Card(
     val crown: Boolean = false,
     /** The symbol printed behind the rules text, such as a guild's: a picture in assets/watermarks. */
     val watermark: String? = null,
-    /** The varnish, metallic ink or ribs that is only on this card or its set: a picture in assets/patterns. */
+    /** The varnish, metallic ink or ribs of only this card or its set: a picture in assets/patterns. */
     val varnish: String? = null,
     /** The card under this one, when this one is a sticker that can be peeled off. */
     val under: Card? = null,
@@ -76,7 +50,7 @@ data class Card(
     val oracleId: String? = null,
     private val print: Print = Print(),
 ) {
-    /** The same card with this mask, and the parts that lie elsewhere on each of them. */
+    /** The same card with this mask, and what depends on it. */
     fun on(mask: String) = copy(
         mask = mask,
         powerBox = if (print.hasPower) powerBox(mask, print.frame) else null,
@@ -247,8 +221,9 @@ fun parseCard(json: Json, frames: SpecialFrames, back: Boolean = false): Card? {
     return card.copy(under = card.copy(id = card.id + "-under", imageUrl = pictureOf("sld", "669", "large"), varnish = "gold_sld_669"))
 }
 
-/** What the face says, or the whole card where the face says nothing. */
 private fun textOf(json: Json, face: Json?, name: String) = face?.text(name)?.ifEmpty { null } ?: json.text(name)
+
+private val PRINTED_MARKS = (1213..1217).map { "sld_$it" }
 
 private fun varnish(json: Json, treatments: List<Treatment>): String? {
     val set = json.text("set")
@@ -260,7 +235,8 @@ private fun varnish(json: Json, treatments: List<Treatment>): String? {
         has(Foil.INVISIBLE_INK) -> "ink/$card"
         has(Foil.TEXTURED) -> "ribs/$card"
         has(Foil.FACET) -> "facet/$card"
-        // Pictures with gold colours in the artwork need the printed gold marked.
+        // These have no printing without the marks, so the picture shows where they are.
+        has(Foil.STEP_AND_COMPLEAT) && card in PRINTED_MARKS -> "marks/$card"
         json.words("promo_types").any { it == "gleaminggold" || it == "glossy" } -> "gold_$card"
         else -> null
     }
@@ -357,7 +333,6 @@ fun treatments(json: Json, mask: String): List<Treatment> {
 /** The cards of the MSCHF Secret Lair, which are etched in gold. */
 private val GOLD_ETCHED = setOf("364", "366", "367")
 
-/** Dragons in 2008, then one set a year from 2009 to 2017. */
 private val FROM_THE_VAULT = Regex("drb|v09|v1[0-7]")
 
 private val ORDINARY_LAYOUTS = setOf(

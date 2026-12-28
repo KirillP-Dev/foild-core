@@ -6,10 +6,7 @@ import kotlin.math.sign
 
 // Finds out from the picture where the boxes of a card are, for frames that Scryfall doesn't tell apart.
 
-/**
- * Heights of the top and bottom edge of the type line in a mask, and where to look from left to right. Full-art
- * lands have a mana symbol in the middle of the line.
- */
+/** Heights of the top and bottom edge of the type line in a mask, and where to look from left to right. */
 private class TypeLine(val top: Int, val bottom: Int, val from: Int = 60, val to: Int = 612)
 
 private val TYPE_LINES: Map<String, TypeLine> = buildMap {
@@ -27,13 +24,10 @@ private val TYPE_LINES: Map<String, TypeLine> = buildMap {
     all(TypeLine(791, 852, 110, 590), "land_left", "land_left_borderless")
 }
 
-/**
- * Masks to pick from. When none of them fits at least as well as [least], the card gets [otherwise]. Families without that
- * always get the best one.
- */
+/** Masks to pick from. When there is an [otherwise], the card gets it if none of them fits at least as well as [least]. */
 class Family(val masks: List<String>, val otherwise: String? = null, val least: Float = 0.7f)
 
-/** Under the names that stand in for a mask in [Card.mask] until the picture is known. */
+/** By the names that stand in for a mask in [Card.mask] until the picture is known. */
 val FAMILIES: Map<String, Family> = mapOf(
     "extended" to Family(listOf(Mask.M15_EXTENDED, Mask.M15_EXTENDED_SHORT)),
     // Some of these look like posters or book covers.
@@ -69,8 +63,8 @@ val FAMILIES: Map<String, Family> = mapOf(
 )
 
 /**
- * How much of a level line near this height is an edge, from 0 to 1. The edge of a box is as sharp, and lighter or darker on
- * the same side, all along. Edges in artwork hardly ever are.
+ * How much of a level line near this height is an edge, from 0 to 1. Unlike edges in artwork, that of a box is lighter or
+ * darker on the same side all along.
  */
 private fun edgeAt(image: IntArray, width: Int, height: Int, line: Int, from: Int, to: Int): Float {
     val scale = width / PICTURE_WIDTH
@@ -88,7 +82,7 @@ private fun edgeAt(image: IntArray, width: Int, height: Int, line: Int, from: In
     return best
 }
 
-/** The mask of this family that fits the picture. Names that aren't of a family stay as they are. */
+/** Names that aren't of a family stay as they are. */
 fun fitMask(name: String, image: IntArray, width: Int, height: Int): String {
     val family = FAMILIES[name] ?: return name
     val fits = family.masks.map { mask ->

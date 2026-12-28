@@ -17,14 +17,14 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-from make_masks import ART, FRAME, H, M15_FRAME, OUT, PANEL, TITLE, W, draw, type_bar
+from make_masks import ART, FRAME, H, M15_FRAME, M15_PICTURE, OUT, PANEL, TITLE, W, draw, type_bar
 from scryfall import get
 
 MOST = 24
 # Parts of a frame have at least this many pixels. Letters have fewer.
 SMALLEST = 600
 # The planeswalker frames of Core Set 2021 are the usual frame with ornaments that stick out.
-M15_WINDOW = [(ART, (52, 106, 620, 520), 0), TITLE] + type_bar(528)
+M15_WINDOW = M15_PICTURE + [TITLE] + type_bar(528)
 
 
 def dot(x, y, radius):

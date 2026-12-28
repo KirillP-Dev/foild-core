@@ -9,8 +9,8 @@ private const val SILVER = 0.824f
 private const val INK = 0.45f
 
 /**
- * Turns the black border at the top and sides of a card silver, which is the bare foil. Starts from the edges and goes
- * on while it finds black or nearly black, so that artwork reaching over the border stays, and fades into the silver.
+ * Turns the black border at the top and sides of a card silver. Starts from the edges and goes on while it finds black, so that
+ * artwork reaching over the border stays.
  */
 fun paintBorderSilver(image: IntArray, width: Int, height: Int, card: Card) {
     val scale = width / PICTURE_WIDTH
@@ -21,7 +21,6 @@ fun paintBorderSilver(image: IntArray, width: Int, height: Int, card: Card) {
     val queue = IntArray(image.size)
     var end = 0
     val corner = (CORNER * scale).toInt()
-    fun brightest(p: Int) = maxOf(red(p), green(p), blue(p))
     fun inside(x: Int, y: Int): Boolean {
         val dx = minOf(x, width - 1 - x) - side
         val dy = y - side

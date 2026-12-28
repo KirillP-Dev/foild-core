@@ -12,7 +12,7 @@ private const val ARC_BOTTOM = 869f
 /**
  * The region mask of a gilded card, where frame means gold and everything else is plain print.
  *
- * [layers] is assets/masks/art_deco_gilded.png as ARGB pixels. Red is the gold of ordinary cards, green that of
+ * [layers] is assets/masks/art_deco_gilded.webp as ARGB pixels. Red is the gold of ordinary cards, green that of
  * legendary ones, which have a crown, and blue the outline of the power and toughness plate.
  */
 fun gildedRegions(layers: IntArray, width: Int, height: Int, card: Card): IntArray {

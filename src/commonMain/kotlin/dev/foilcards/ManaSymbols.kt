@@ -3,9 +3,8 @@ package dev.foilcards
 import kotlin.math.hypot
 
 /**
- * The mana cost lies on the artwork of some cards. The symbols are printed over solid white, so no foil shows through
- * them. On Future Sight's frame each has a fixed place down the left edge, given as x to y. The Japan showcase has
- * them in a row that ends at the right.
+ * Where the mana cost lies on the artwork, as x to y. No foil shows through the symbols. On Future Sight's frame each has a
+ * fixed place down the left edge, and the Japan showcase has them in a row that ends at the right.
  */
 private val PLACES = mapOf(
     Mask.FUTURE to listOf(107 to 154, 81 to 211, 74 to 279, 72 to 347, 84 to 417, 125 to 486),

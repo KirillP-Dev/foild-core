@@ -5,7 +5,7 @@ import kotlin.math.hypot
 
 /**
  * What double-faced cards have in common: a round icon beside the name, a strip at the bottom left that names the other
- * side, and an arrow at the right of the text box that points to it. Planeswalkers have the name a little higher.
+ * side, and an arrow at the right of the text box that points to it.
  */
 data class FaceMarks(
     val iconOnRight: Boolean = false,

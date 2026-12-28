@@ -18,7 +18,7 @@ private class JsJson(private val value: dynamic) : Json {
     override fun words(name: String) = (at(name) as? Array<dynamic>).orEmpty().map { it.toString() as String }
 }
 
-/** Reads the bytes as the ARGB numbers that the shared code works with. */
+/** The bytes as the ARGB numbers that the shared code works with. */
 private fun numbers(bytes: Uint8ClampedArray): IntArray {
     val pixels = Int32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4)
     return IntArray(pixels.length) { swapped(pixels[it]) }
@@ -60,7 +60,7 @@ class FoilCard internal constructor(private val card: Card) {
     val treatments = ways(card.treatments)
     /** The set with a clean printing of a card whose own picture shows the foil. */
     val twinSet = card.plainTwin?.set
-    val watermarkFile = card.watermark?.let { "watermarks/$it.png" }
+    val watermarkFile = card.watermark?.let { "watermarks/$it.webp" }
 
     /** Undefined for most cards. Those that have one have no [watermarkFile] in the assets. */
     val logo = logoOf(card)?.let { CardLogo(it) }
@@ -119,6 +119,12 @@ val manaScale = MANA_SCALE
 val cardWidth = CARD_WIDTH_MM
 
 @JsExport
+val pictureWidth = PICTURE_WIDTH
+
+@JsExport
+val pictureHeight = PICTURE_HEIGHT
+
+@JsExport
 val watermarkLeft = WATERMARK_LEFT
 
 @JsExport
@@ -126,3 +132,6 @@ val watermarkTop = WATERMARK_TOP
 
 @JsExport
 val manaPattern = MANA_PATTERN
+
+@JsExport
+val manaSymbols = MANA_SYMBOLS

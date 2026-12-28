@@ -5,24 +5,26 @@ const val WATERMARK_LEFT = 50
 const val WATERMARK_TOP = 585
 
 /** The symbols of mana foil. They repeat, at [MANA_SCALE] pixels per mm, and start from a random place. */
-const val MANA_PATTERN = "patterns/mana.png"
+const val MANA_PATTERN = "patterns/mana.webp"
 const val MANA_SCALE = 12
-const val CARD_WIDTH_MM = 63
+
+/** The five symbols alone, side by side in squares. Much smaller to download. */
+const val MANA_SYMBOLS = "patterns/mana_symbols.webp"
 
 private val WITH_CROWN = setOf(Mask.M15, Mask.M15_EXTENDED, Mask.M15_EXTENDED_SHORT, Mask.BORDERLESS, Mask.BORDERLESS_SHORT)
 
 fun maskFile(card: Card, foil: Foil): String = when {
-    foil == Foil.GILDED -> "masks/art_deco_gilded.png"
-    card.crown && card.mask in WITH_CROWN -> "masks/${card.mask}_legendary.png"
-    else -> "masks/${card.mask}.png"
+    foil == Foil.GILDED -> "masks/art_deco_gilded.webp"
+    card.crown && card.mask in WITH_CROWN -> "masks/${card.mask}_legendary.webp"
+    else -> "masks/${card.mask}.webp"
 }
 
 /** The picture with the pattern, ink or ribs of a foil. The app shows a card without it when the file doesn't exist. */
 fun patternFile(card: Card, foil: Foil): String? = when (foil) {
-    Foil.DRAGONSCALE -> "patterns/dragonscale.png"
+    Foil.DRAGONSCALE -> "patterns/dragonscale.webp"
     Foil.MANA -> MANA_PATTERN
-    Foil.INVISIBLE_INK, Foil.FACET, Foil.GOLD, Foil.METALLIC_INK, Foil.METALLIC_LINES, Foil.TEXTURED ->
-        card.varnish?.let { "patterns/$it.png" }
+    Foil.INVISIBLE_INK, Foil.FACET, Foil.GOLD, Foil.METALLIC_INK, Foil.METALLIC_LINES, Foil.TEXTURED, Foil.STEP_AND_COMPLEAT ->
+        card.varnish?.let { "patterns/$it.webp" }
     else -> null
 }
 

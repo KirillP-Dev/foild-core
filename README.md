@@ -4,8 +4,9 @@ The foils, masks and rules of [Foild](https://github.com/KirillP-Dev/Foild), [fo
 
 - `src`: the rules, in Kotlin
 - `web`: what the extension and the embed share
-- `assets`: masks, patterns, watermarks and shaders
-- `tools`: scripts that draw the masks
+- `assets`: masks, patterns, watermarks and shaders, the pictures as lossless WebP
+- `originals`: the same pictures as PNG. After changing one, run `tools/compress.py`
+- `tools`: scripts that draw the masks and compress the pictures
 
 ## Build
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Draws the region masks of the ordinary frames in assets/masks. Needs Pillow.
+"""Draws the region masks of the ordinary frames in originals/masks. Needs Pillow.
 
 Red = artwork, green = card frame, blue = text panels (name, type, rules), black = outer border.
 Boxes are left, top, right, bottom in pixels of Scryfall's 672 x 936 "large" image, measured on card scans.
-trace_masks.py draws the ones with uneven outlines.
+trace_masks.py draws the ones with uneven outlines, and compress.py makes the pictures in assets from them.
 """
 from math import cos, pi, sin
 from pathlib import Path
@@ -11,7 +11,7 @@ from PIL import Image, ImageDraw
 
 W, H, SCALE = 672, 936, 4
 ART, FRAME, PANEL, BORDER = (255, 0, 0), (0, 255, 0), (0, 0, 255), (0, 0, 0)
-OUT = Path(__file__).resolve().parent.parent / "assets/masks"
+OUT = Path(__file__).resolve().parent.parent / "originals/masks"
 
 # Each mask is painted in order, so later shapes cover earlier ones.
 # A shape is (region, box, corner radius), or (region, list of corner points, 0).
@@ -126,7 +126,7 @@ MASKS = {
         (FRAME, (34, 38, 639, 899), 0), (ART, (79, 84, 594, 505), 0),
         (PANEL, (77, 562, 597, 832), 0)],
     "modern_2003": [
-        (FRAME, (30, 30, 643, 905), 0), (PANEL, (45, 48, 626, 96), 14), (ART, (56, 106, 616, 515), 0),
+        OLD_FRAME, (PANEL, (45, 48, 626, 96), 14), (ART, (56, 106, 616, 515), 0),
         (PANEL, (45, 526, 626, 577), 14), (PANEL, (54, 588, 618, 845), 0)],
     "m15": m15(FRAME) + M15_PICTURE + boxes(519),
     "m15_legendary": m15(FRAME, 100) + M15_PICTURE + boxes(519, crown=LONG_CROWN),
@@ -139,7 +139,7 @@ MASKS = {
     "planeswalker_borderless_tall": planeswalker(458),
     "planeswalker": planeswalker(522, bordered=True),
     "saga": M15_FRAME + [
-        (PANEL, (45, 47, 628, 97), 14), (PANEL, (52, 107, 337, 782), 0),
+        TITLE, (PANEL, (52, 107, 337, 782), 0),
         (ART, (337, 107, 620, 782), 0), (PANEL, (45, 789, 628, 841), 14)],
     "textless_arched": [
         (FRAME, (32, 32, 639, 905), 0), (PANEL, (52, 51, 622, 106), 14),

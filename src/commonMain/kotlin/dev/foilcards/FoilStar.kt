@@ -4,8 +4,7 @@ import kotlin.math.abs
 import kotlin.math.hypot
 
 /**
- * The shooting star at the bottom left of foils in the frame of 1997, also on newer cards with that frame. It is bare
- * foil. The shapes are measured from scans, in pixels of Scryfall's large pictures.
+ * The shooting star at the bottom left of foils in the frame of 1997. It is bare foil.
  *
  * [rays] has the tips of the star from its middle at [x] and [y], and [half] is half the width of a ray at its root. The
  * upper edge of the tail runs from the middle through [top] to [end].
@@ -62,7 +61,6 @@ enum class FoilStar(
 
 private const val STAR_SILVER = 0xFFB0B0B6.toInt()
 
-/** Which star a card has, if any. Pictures of cards that also come without foil don't show it. */
 internal fun foilStar(set: String, number: String, released: String, mask: String, finishes: List<String>): FoilStar? = when {
     mask != Mask.CLASSIC_1997 || "foil" !in finishes -> null
     released < "2000-02-01" || set in setOf("7ed", "tsb", "rvr") || number.startsWith("TSB-") -> FoilStar.LARGE
@@ -70,7 +68,7 @@ internal fun foilStar(set: String, number: String, released: String, mask: Strin
     else -> FoilStar.SMALL
 }
 
-/** Paints the star into a picture of the card without foil. The rules text is printed over it. */
+/** Paints the star into [image], under the rules text. */
 fun paintFoilStar(image: IntArray, width: Int, height: Int, star: FoilStar) {
     val boxEnd = ((star.y - 3) * width / PICTURE_WIDTH).toInt()
     star.eachPixel(width, height) { i, covered ->
